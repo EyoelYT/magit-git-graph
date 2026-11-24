@@ -56,41 +56,51 @@ the commit at point work just like they would in `magit-log-mode'.
 
 (advice-add 'magit--right-margin-option :around #'magit-git-graph--margin-option)
 
-(defun magit-git-graph--arguments ()
-  "Translate `magit-buffer-log-args' into git-graph arguments, and drop the rest."
+(defun magit-git-graph--arguments (args)
+  "Translate ARGS, as stored in `magit-buffer-log-args', into git-graph arguments."
   (mapcan (lambda (arg)
             (cond ((not (stringp arg)) nil)
                   ((string-match "\\`-n\\([0-9]+\\)\\'" arg)
                    (list "--max-count" (match-string 1 arg)))
                   ((string-match-p
-                    "\\`--\\(?:\\(?:style\\|model\\)=.+\\|local\\|sparse\\)\\'" arg)
+                    (concat "\\`--\\(?:\\(?:style\\|model\\)=.+\\|local\\|sparse"
+                            "\\|reverse\\|no-color\\|skip-repo-owner-validation\\)\\'")
+                    arg)
                    (list arg))))
-          magit-buffer-log-args))
+          args))
 
-(defun magit-git-graph--run (args)
-  "Run git-graph with ARGS.
+(defun magit-git-graph--output (&rest args)
+  "Run git-graph with ARGS and return its output."
+  (with-temp-buffer
+    (let* ((coding-system-for-read 'utf-8)
+           (exit (apply #'process-file magit-git-graph-executable nil t nil args)))
+      (if (not (eq exit 0))
+        (user-error "git-graph failed: %s" (string-trim (buffer-string))))
+      (buffer-string))))
+
+(defun magit-git-graph--run (args revs)
+  "Run git-graph with ARGS on REVS, run on all branches if REVS is nil.
+
 Return a list of (HASH GRAPH . GRAPH-ONLY-LINES) as one element per commit.
 
 E.g. each list member looks like this:
 ('COMMIT-HASH' 'MAIN-GRAPH-LINE' 'EXTRA-GRAPH-LINE-1' 'EXTRA-GRAPH-LINE-2' ...)
 
-Element 1 (HASH): The 40+ character commit hash string.
+Element 1 (HASH): These are the 40+ character commit hash string.
 
-Element 2 (MAIN-GRAPH-LINE): Graph characters (like * or | *) that
-appear on the same line as the commit hash, with terminal ANSI color
-codes converted into Emacs text properties (font-lock-face).
+Element 2 (MAIN-GRAPH-LINE): These are the graph characters (like * or |
+*) that appear on the same line as the commit hash, with terminal ANSI
+color codes converted into Emacs text properties (font-lock-face).
 
-Elements 3+ (GRAPH-ONLY-LINES): Any connector lines (like |/ or |\\)
-that appear directly below that commit before the next commit starts. If
-there are none, the sublist will only have the first 2 elements."
+Elements 3+ (GRAPH-ONLY-LINES): These are the connector lines (like |/
+or |\\) that appear directly below that commit before the next commit
+starts. If there are none, the sublist will only have the first 2
+elements."
   (with-temp-buffer
-    (let* ((coding-system-for-read 'utf-8)
-           (exit (apply #'process-file magit-git-graph-executable nil t nil
-                        "--color" "always" "--format" "%H"
-                        (append args '("--wrap" "none"))))
-           (commits nil))
-      (if (not (eq exit 0))
-          (user-error "git-graph failed: %s" (string-trim (buffer-string))))
+    (let ((commits nil))
+      (insert (apply #'magit-git-graph--output
+                     "--wrap" "none" "--color" "always" "--format" "%H"
+                     (append args (and revs (cons "--" revs)))))
       ;; apply ansi colors on terminal output
       (let ((ansi-color-apply-face-function
              (lambda (beg end face)
@@ -106,7 +116,7 @@ there are none, the sublist will only have the first 2 elements."
               ;; a line with initial space belongs to the commit above
               ((and commits (string-match-p "[^[:space:]]" line))
                (nconc (car commits) (list (string-trim-right line))))))
-    (nreverse commits))))
+      (nreverse commits))))
 
 (defun magit-git-graph--commit-info (hashes)
   "Return a table mapping HASHES to (REFS AUTHOR DATE SUBJECT), as git reports.
@@ -147,13 +157,15 @@ is (REFS AUTHOR DATE SUBJECT), and MARGIN says if Magit's margin is on."
           (magit-make-margin-overlay))))))
 
 (defun magit-git-graph-refresh-buffer ()
-  (let* ((args (magit-git-graph--arguments))
-         (commits (magit-git-graph--run args))
+  (let* ((args (magit-git-graph--arguments magit-buffer-log-args))
+         (revs magit-buffer-log-revisions)
+         (commits (magit-git-graph--run args revs))
          (info (magit-git-graph--commit-info (mapcar #'car commits)))
          (abbrev (magit-abbrev-length))
          (margin (and (fboundp 'magit--right-margin-active)
                       (magit--right-margin-active))))
-    (magit-set-header-line-format (string-join (cons "git-graph" args) " "))
+    (magit-set-header-line-format
+     (string-join (append (list "git-graph") args revs) " "))
     (magit-insert-section (graphbuf)
       (pcase-dolist (`(,hash ,graph . ,more) commits)
         (magit-git-graph--insert-commit (substring hash 0 abbrev) graph more
@@ -184,31 +196,74 @@ is (REFS AUTHOR DATE SUBJECT), and MARGIN says if Magit's margin is on."
     (oset obj value value)
     value))
 
-(defun magit-git-graph-show (args)
-  "Show the history of all branches laid out by git-graph using ARGS."
-  (interactive
-   (list (cond ((eq transient-current-command 'magit-git-graph)
-                (transient-args 'magit-git-graph))
-               ((derived-mode-p 'magit-git-graph-mode)
-                magit-buffer-log-args)
-               ((magit-git-graph--saved-arguments)))))
+(defun magit-git-graph--current-args ()
+  "Return the menu's arguments, else return the graph buffer's arguments,
+else return the saved arguments."
+  (cond ((eq transient-current-command 'magit-git-graph)
+         (transient-args 'magit-git-graph))
+        ((derived-mode-p 'magit-git-graph-mode)
+         magit-buffer-log-args)
+        ((magit-git-graph--saved-arguments))))
+
+(defun magit-git-graph--setup (revs args)
   (with-current-buffer
       (magit-setup-buffer #'magit-git-graph-mode nil
+        (magit-buffer-log-revisions revs)
         (magit-buffer-log-args args))
     (when (magit-log-goto-same-commit)
       (magit-section-update-highlight))))
 
+(defun magit-git-graph-show (args)
+  "Refresh or show the git-graph logs buffer with ARGS.
+If ARGS is nil,show all branches."
+  (interactive (list (magit-git-graph--current-args)))
+  (magit-git-graph--setup (and (derived-mode-p 'magit-git-graph-mode)
+                               magit-buffer-log-revisions)
+                          args))
+
+(defun magit-git-graph-all (args)
+  "Show the git-graph log of all branches."
+  (interactive (list (magit-git-graph--current-args)))
+  (magit-git-graph--setup nil args))
+
+(defun magit-git-graph-related (args)
+  "Show the git-graph log current branch, its upstream, and its push branch.
+git-graph currently only shows the part between their merge-base and
+their tips."
+  (interactive (list (magit-git-graph--current-args)))
+  (let ((branch (magit-get-current-branch)))
+    (magit-git-graph--setup
+     (seq-uniq (delq nil (list (or branch "HEAD")
+                               (and branch (magit-get-upstream-branch branch))
+                               (and branch (magit-get-push-branch branch t)))))
+     args)))
+
+(defun magit-git-graph-other (revs args)
+  "Show REVS read from the minibuffer.
+git-graph only shows the part between their merge-base and their tips."
+  (interactive (list (magit-log-read-revs) (magit-git-graph--current-args)))
+  (magit-git-graph--setup revs args))
+
 (transient-define-prefix magit-git-graph ()
-  "Show git log laid out by git-graph."
+  "Show the git-graph log."
   :init-value #'magit-git-graph--init-value
   ["Arguments"
    (magit-log:-n)
    ("-l" "Only local branches" "--local")
    ("-S" "Sparse layout"       "--sparse")]
-  ["Graph"
-   ("g" magit-git-graph-show
-    :description (lambda ()
-                   (if (derived-mode-p 'magit-git-graph-mode) "refresh" "show")))])
+  [["Show"
+    ("g" magit-git-graph-show
+     :description (lambda ()
+                    (if (derived-mode-p 'magit-git-graph-mode) "refresh" "show")))
+    ("a" "all branches" magit-git-graph-all)
+    ("u" "related"      magit-git-graph-related)
+    ("o" "other"        magit-git-graph-other)]]
+  [:if-mode magit-git-graph-mode
+            :description "Margin"
+            (magit-toggle-margin)
+            (magit-cycle-margin-style)
+            (magit-toggle-margin-details)
+            (magit-toggle-log-margin-style)])
 
 ;; Open the menu from Magit's log menu with "l g".
 (transient-append-suffix 'magit-log "s"
