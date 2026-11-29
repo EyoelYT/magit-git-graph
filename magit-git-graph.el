@@ -264,6 +264,16 @@ git-graph only shows the part between their merge-base and their tips."
             (magit-cycle-margin-style)
             (magit-toggle-margin-details)
             (magit-toggle-log-margin-style)])
+;;;###autoload
+(defun magit-git-graph-project ()
+  "Prompt to select a project, then run `magit-git-graph-all` with that
+project as the root."
+  (interactive)
+  (if-let* ((projects (project-known-project-roots)))
+      (let* ((project (completing-read "Switch to project: " projects nil t))
+             (default-directory project))
+        (magit-git-graph-all magit-git-graph-default-arguments))
+    (user-error "There are no known projects")))
 
 ;; Open the menu from Magit's log menu with "l g".
 (transient-append-suffix 'magit-log "s"
