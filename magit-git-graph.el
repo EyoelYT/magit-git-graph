@@ -251,11 +251,8 @@ git-graph only shows the part between their merge-base and their tips."
    (magit-log:-n)
    ("-l" "Only local branches" "--local")
    ("-S" "Sparse layout"       "--sparse")]
-  [["Show"
-    ("g" magit-git-graph-show
-     :description (lambda ()
-                    (if (derived-mode-p 'magit-git-graph-mode) "refresh" "show")))
     ("a" "all branches" magit-git-graph-all)
+  [["Log"
     ("u" "related"      magit-git-graph-related)
     ("o" "other"        magit-git-graph-other)]])
 
