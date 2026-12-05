@@ -257,13 +257,8 @@ git-graph only shows the part between their merge-base and their tips."
                     (if (derived-mode-p 'magit-git-graph-mode) "refresh" "show")))
     ("a" "all branches" magit-git-graph-all)
     ("u" "related"      magit-git-graph-related)
-    ("o" "other"        magit-git-graph-other)]]
-  [:if-mode magit-git-graph-mode
-            :description "Margin"
-            (magit-toggle-margin)
-            (magit-cycle-margin-style)
-            (magit-toggle-margin-details)
-            (magit-toggle-log-margin-style)])
+    ("o" "other"        magit-git-graph-other)]])
+
 ;;;###autoload
 (defun magit-git-graph-project ()
   "Prompt to select a project, then run `magit-git-graph-all` with that
