@@ -221,6 +221,11 @@ If ARGS is nil,show all branches."
                                magit-buffer-log-revisions)
                           args))
 
+(defun magit-git-graph-current (args)
+  "Show the git-graph log of all branches."
+  (interactive (list (magit-git-graph--current-args)))
+  (magit-git-graph--setup (list (magit-get-current-branch)) args))
+
 (defun magit-git-graph-all (args)
   "Show the git-graph log of all branches."
   (interactive (list (magit-git-graph--current-args)))
@@ -249,10 +254,10 @@ git-graph only shows the part between their merge-base and their tips."
   :init-value #'magit-git-graph--init-value
   ["Arguments"
    (magit-log:-n)
-   ("-l" "Only local branches" "--local")
    ("-S" "Sparse layout"       "--sparse")]
-    ("a" "all branches" magit-git-graph-all)
   [["Log"
+    ("l" "current"      magit-git-graph-current)
+    ("b" "all branches" magit-git-graph-all)
     ("u" "related"      magit-git-graph-related)
     ("o" "other"        magit-git-graph-other)]])
 
