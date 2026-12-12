@@ -75,7 +75,7 @@ the commit at point work just like they would in `magit-log-mode'.
     (let* ((coding-system-for-read 'utf-8)
            (exit (apply #'process-file magit-git-graph-executable nil t nil args)))
       (if (not (eq exit 0))
-        (user-error "git-graph failed: %s" (string-trim (buffer-string))))
+          (user-error "git-graph failed: %s" (string-trim (buffer-string))))
       (buffer-string))))
 
 (defun magit-git-graph--run (args revs)
