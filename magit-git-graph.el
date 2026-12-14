@@ -222,9 +222,9 @@ If ARGS is nil,show all branches."
                           args))
 
 (defun magit-git-graph-current (args)
-  "Show the git-graph log of all branches."
+  "Show the git-graph log of the current branch."
   (interactive (list (magit-git-graph--current-args)))
-  (magit-git-graph--setup (list (magit-get-current-branch)) args))
+  (magit-git-graph--setup (list (or (magit-get-current-branch) "HEAD")) args))
 
 (defun magit-git-graph-all (args)
   "Show the git-graph log of all branches."
