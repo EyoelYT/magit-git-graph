@@ -124,7 +124,10 @@ Use the same placeholders as `magit-log-heading-format'."
   (let ((table (make-hash-table :test #'equal)))
     (while hashes
       (dolist (line (magit-git-lines "log" "--no-walk=unsorted" "--decorate=full"
-                                     "--format=%H%x0c%D%x0c%aN%x0c%at%x0c%s"
+                                     (concat "--format=%H%x0c%D%x0c%aN%x0c"
+                                             (if magit-log-margin-show-committer-date
+                                                 "%ct" "%at")
+                                             "%x0c%s")
                                      (seq-take hashes 500)))
         (let ((fields (split-string line "\f")))
           ;; the git-hash is the key, the rest are the values, stored in a list
