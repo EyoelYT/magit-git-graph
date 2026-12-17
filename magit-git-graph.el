@@ -277,7 +277,7 @@ project as the root."
   (if-let* ((projects (project-known-project-roots)))
       (let* ((project (completing-read "Switch to project: " projects nil t))
              (default-directory project))
-        (magit-git-graph-all magit-git-graph-default-arguments))
+        (magit-git-graph-all (magit-git-graph--saved-arguments)))
     (user-error "There are no known projects")))
 
 ;; Open the menu from Magit's log menu with "l g".
