@@ -71,12 +71,17 @@ the commit at point work just like they would in `magit-log-mode'.
 
 (defun magit-git-graph--output (&rest args)
   "Run git-graph with ARGS and return its output."
-  (with-temp-buffer
-    (let* ((coding-system-for-read 'utf-8)
-           (exit (apply #'process-file magit-git-graph-executable nil t nil args)))
-      (if (not (eq exit 0))
-          (user-error "git-graph failed: %s" (string-trim (buffer-string))))
-      (buffer-string))))
+  (let ((err (make-nearby-temp-file "git-graph-err")))
+    (unwind-protect
+        (with-temp-buffer
+          (let* ((coding-system-for-read 'utf-8)
+                 (exit (apply #'process-file magit-git-graph-executable nil (list t err) nil args)))
+            (if (not (eq exit 0))
+                (user-error "git-graph failed: %s"
+                            (with-temp-buffer (insert-file-contents err)
+                                              (string-trim (buffer-string)))))
+            (buffer-string)))
+      (delete-file err))))
 
 (defun magit-git-graph--run (args revs)
   "Run git-graph with ARGS on REVS, run on all branches if REVS is nil.
