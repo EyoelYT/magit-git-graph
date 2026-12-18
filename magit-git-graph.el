@@ -1,11 +1,11 @@
 ;;; magit-git-graph.el --- Magit buffer with git-graph's layout  -*- lexical-binding:t -*-
 
 ;; Author: Eyoel Tesfu <eyoelytesfu@gmail.com>
+;; Package-Requires: ((emacs "29.1") (magit "4.0") (transient "0.5"))
 
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;; This package needs the git-graph executable: https://github.com/mlange-42/git-graph
-;; This package needs to load after Magit: (with-eval-after-load 'magit (require 'magit-git-graph))
 
 ;;; Commentary:
 
