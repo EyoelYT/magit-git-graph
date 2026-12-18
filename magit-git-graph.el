@@ -229,16 +229,19 @@ If ARGS is nil,show all branches."
                                magit-buffer-log-revisions)
                           args))
 
+;;;###autoload
 (defun magit-git-graph-current (args)
   "Show the git-graph log of the current branch."
   (interactive (list (magit-git-graph--current-args)))
   (magit-git-graph--setup (list (or (magit-get-current-branch) "HEAD")) args))
 
+;;;###autoload
 (defun magit-git-graph-all (args)
   "Show the git-graph log of all branches."
   (interactive (list (magit-git-graph--current-args)))
   (magit-git-graph--setup nil args))
 
+;;;###autoload
 (defun magit-git-graph-related (args)
   "Show the git-graph log current branch, its upstream, and its push branch.
 git-graph currently only shows the part between their merge-base and
@@ -251,12 +254,14 @@ their tips."
                                (and branch (magit-get-push-branch branch t)))))
      args)))
 
+;;;###autoload
 (defun magit-git-graph-other (revs args)
   "Show REVS read from the minibuffer.
 git-graph only shows the part between their merge-base and their tips."
   (interactive (list (magit-log-read-revs) (magit-git-graph--current-args)))
   (magit-git-graph--setup revs args))
 
+;;;###autoload (autoload 'magit-git-graph "magit-git-graph" nil t)
 (transient-define-prefix magit-git-graph ()
   "Show the git-graph log."
   :init-value #'magit-git-graph--init-value
@@ -281,8 +286,10 @@ project as the root."
     (user-error "There are no known projects")))
 
 ;; Open the menu from Magit's log menu with "l g".
-(transient-append-suffix 'magit-log "s"
-  '("g" "git-graph" magit-git-graph))
+;;;###autoload
+(with-eval-after-load 'magit-log
+  (transient-append-suffix 'magit-log "s"
+    '("g" "git-graph" magit-git-graph)))
 
 (provide 'magit-git-graph)
 ;;; magit-git-graph.el ends here
